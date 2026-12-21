@@ -8,6 +8,21 @@ Build a naira checkout with Vue 3, Tailwind CSS, Express and SQLite. Start with 
 
 **Independent MIT-licensed starter. Demo and Paystack test mode only.** No live charges, merchant accounts, ticket issuance or affiliation with Paystack.
 
+## Create a project with npm
+
+[View KoboKit on npm](https://www.npmjs.com/package/kobokit-paystack-starter)
+
+With Node.js 24 or later, run the generator in the folder where you keep projects. Choose a new directory name.
+
+```sh
+npx kobokit-paystack-starter@0.1.0 my-checkout
+cd my-checkout
+npm install
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000) to try the simulator. The generated project is marked private to prevent accidental publication.
+
 ## Create a project from the GitHub source
 
 With Node.js 24 and Git installed, clone the repository and run the generator. It creates a private local project and refuses to overwrite existing folders.
