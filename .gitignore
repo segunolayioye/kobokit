@@ -1,0 +1,9 @@
+node_modules/
+dist/
+offline/
+.env*
+!.env.example
+*.sqlite*
+*.tgz
+*.log
+.DS_Store

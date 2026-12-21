@@ -1,0 +1,45 @@
+{
+  "name": "kobokit-paystack-starter",
+  "version": "0.1.0",
+  "description": "Scaffold a Vue and Node.js Paystack checkout with a local simulator and test-mode verification.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "create-kobokit": "bin/create.js"
+  },
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "build": "vite build",
+    "preview:offline": "npm run build && vite build --mode standalone && node bin/notices.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@lucide/vue": "1.94.0",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "helmet": "9.0.0",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-vue": "6.1.2",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.5",
+    "vite-plugin-singlefile": "2.3.4"
+  },
+  "files": [
+    "bin",
+    "src",
+    "server",
+    "test",
+    "index.html",
+    "vite.config.js",
+    ".env.example",
+    "CONTRIBUTING.md"
+  ]
+}
