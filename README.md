@@ -1,12 +1,21 @@
 # KoboKit
 
-**[School fees · React + TypeScript](https://segunolayioye.github.io/kobokit/?example=school)** · **[Festival tickets · Vue](https://segunolayioye.github.io/kobokit/)**
+Build a naira checkout in Vue 3 or React and TypeScript. Both examples use one Node.js server with Express, SQLite and Paystack verification in test mode.
 
-Both interactive demos run in the browser without an installation or API key.
+## Try it in your browser
 
-Try **Pending payment** and select **Check again** to see the status change. The public demo runs entirely in your browser. Use the sample address provided.
+| Demo | Try this | Expected result |
+| --- | --- | --- |
+| [Festival tickets · Vue](https://segunolayioye.github.io/kobokit/) | Add a second ticket and select **Simulate payment**. | The receipt shows ₦15,000. The response shows `1500000` kobo and `NGN`. |
+| [School fees · React and TypeScript](https://segunolayioye.github.io/kobokit/?example=school) | Keep French selected, choose **Pending payment**, simulate it and select **Check again**. | The same ₦80,000 order changes from pending to successful. |
 
-Build a naira checkout with Vue 3 or React and TypeScript. Both examples share a Node.js server, Express routes, SQLite orders and Paystack verification. Switch courses or change the ticket count to see what goes over the network when you run the server locally.
+Both public demos run entirely in the browser. Use the sample email provided. The simulator needs no installation or API key and makes no real payment.
+
+## Choose a setup
+
+- **Explore both frameworks locally** with the [GitHub version](#try-the-react-and-typescript-example). Open `/` for Vue or `/school` for React.
+- **Start a Vue project** with the [npm generator](#create-a-vue-project-with-npm).
+- **Trace a payment** from the [UI to the verification server](#follow-a-payment-through-the-code).
 
 **Version guide** — The GitHub source and public demo include the 0.2.0 school example. The published npm starter at 0.1.0 includes festival tickets only. Paystack test mode is implemented and covered by mock responses. A hosted sandbox transaction is still pending verification.
 
