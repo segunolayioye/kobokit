@@ -230,7 +230,13 @@ onMounted(async () => {
     <div class="intro flex flex-wrap justify-between items-center gap-4">
       <div>
         <h1>Checkout playground</h1>
-        <p>Explore a Paystack payment from checkout to verification.</p>
+        <p>
+          {{
+            demo
+              ? 'Simulate a Paystack payment from checkout to verification.'
+              : 'Explore a Paystack payment from checkout to verification.'
+          }}
+        </p>
       </div>
       <span class="badge"
         ><i />{{
@@ -278,7 +284,7 @@ onMounted(async () => {
               </div>
             </div>
             <label
-              >Email address
+              >{{ demo ? 'Sample email address' : 'Email address' }}
               <span class="field"
                 ><Mail /><input
                   type="email"
@@ -287,7 +293,7 @@ onMounted(async () => {
                   maxlength="254"
                   pattern="[^@ ]+@[^@ ]+[.][^@ ]+"
                   placeholder="you@example.com"
-                  autocomplete="email"
+                  :autocomplete="demo ? 'off' : 'email'"
               /></span>
             </label>
             <label v-if="demo"
@@ -427,7 +433,15 @@ onMounted(async () => {
       </div>
     </div>
     <footer class="between">
-      <span>KoboKit · v0.1.0</span><span>Independent Paystack starter kit</span>
+      <span>KoboKit · v0.1.0</span>
+      <a
+        class="link"
+        href="https://github.com/segunolayioye/kobokit"
+        target="_blank"
+        rel="noreferrer"
+      >
+        View source on GitHub <ArrowUpRight />
+      </a>
     </footer>
   </main>
   <dialog ref="guide" aria-labelledby="guide-heading">

@@ -1,5 +1,9 @@
 # KoboKit
 
+**[Open the interactive demo](https://segunolayioye.github.io/kobokit/)** · No installation or API key required.
+
+Try **Pending payment** and select **Check again** to see the status change. The public demo runs entirely in your browser. Use the sample address provided.
+
 Build a naira checkout with Vue 3, Tailwind CSS, Express and SQLite. Start with a fictional Lagos festival, change the ticket count and watch the JSON update. Try a failed payment or a pending one before you connect Paystack.
 
 **Independent MIT-licensed starter. Demo and Paystack test mode only.** No live charges, merchant accounts, ticket issuance or affiliation with Paystack.
