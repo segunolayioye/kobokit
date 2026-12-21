@@ -41,5 +41,29 @@
     "vite.config.js",
     ".env.example",
     "CONTRIBUTING.md"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/segunolayioye/kobokit.git"
+  },
+  "homepage": "https://segunolayioye.github.io/kobokit/",
+  "bugs": {
+    "url": "https://github.com/segunolayioye/kobokit/issues"
+  },
+  "keywords": [
+    "paystack",
+    "naira",
+    "nigeria",
+    "checkout",
+    "vue",
+    "tailwindcss",
+    "express",
+    "sqlite",
+    "starter",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }
