@@ -1,14 +1,42 @@
 # KoboKit
 
-**[Open the interactive demo](https://segunolayioye.github.io/kobokit/)** · No installation or API key required.
+**[School fees · React + TypeScript](https://segunolayioye.github.io/kobokit/?example=school)** · **[Festival tickets · Vue](https://segunolayioye.github.io/kobokit/)**
+
+Both interactive demos run in the browser without an installation or API key.
 
 Try **Pending payment** and select **Check again** to see the status change. The public demo runs entirely in your browser. Use the sample address provided.
 
-Build a naira checkout with Vue 3, Tailwind CSS, Express and SQLite. Start with a fictional Lagos festival, change the ticket count and watch the JSON update. Try a failed payment or a pending one before you connect Paystack.
+Build a naira checkout with Vue 3 or React and TypeScript. Both examples share a Node.js server, Express routes, SQLite orders and Paystack verification. Switch courses or change the ticket count to see what goes over the network when you run the server locally.
+
+**Version guide** — The GitHub source and public demo include the 0.2.0 school example. The published npm starter at 0.1.0 includes festival tickets only. Paystack test mode is implemented and covered by mock responses. A hosted sandbox transaction is still pending verification.
 
 **Independent MIT-licensed starter. Demo and Paystack test mode only.** No live charges, merchant accounts, ticket issuance or affiliation with Paystack.
 
-## Create a project with npm
+## Try the React and TypeScript example
+
+Install [Node.js 24 or newer](https://nodejs.org/) and Git. In a terminal run
+
+```sh
+git clone https://github.com/segunolayioye/kobokit.git
+cd kobokit
+npm ci
+npm run dev
+```
+
+Open [the local school example](http://localhost:3000/school). Pick French (₦80,000) or Spanish (₦100,000). These are fictional course fees. The server receives a course ID, ignores any browser-supplied price and requires quantity 1. It records the course and amount in kobo. Neither example enrols a student or issues a ticket.
+
+### Verify a Paystack sandbox payment locally
+
+1. Stop the demo with Ctrl+C. Copy `.env.example` to `.env` in the project root. In PowerShell use `Copy-Item .env.example .env`.
+2. Put your Paystack **test** secret in `PAYSTACK_SECRET_KEY` in that file only. Keep it off GitHub and out of chat. Leave the webhook settings blank for this callback test.
+3. Run `npm run sandbox`. This command forces test mode, refuses live or missing keys and builds both examples. Visit [the school checkout](http://localhost:3000/school). The badge should say **Paystack test mode**. There is no scenario selector in this mode.
+4. Choose French and use a test email you control. Complete the hosted checkout using [Paystack test details](https://paystack.com/docs/payments/test-payments/). Do not enter real payment details.
+5. On return to `/school`, check for a verified success with course `fr-a1`, amount `8000000` and currency `NGN`. Compare the reference and amount with your Paystack test dashboard. Refresh the callback to confirm that the reference stays the same.
+6. Record the result privately. If reporting a bug, include the course, status and step that failed. Remove emails, references, account details, keys and payment data.
+
+The server checks the returned reference, test domain, amount, currency and transaction status. A redirect by itself never marks the order successful. Existing 0.1 databases gain a nullable course column when the server starts. Keep a backup of your local test database before upgrading.
+
+## Create a Vue project with npm
 
 [View KoboKit on npm](https://www.npmjs.com/package/kobokit-paystack-starter)
 
@@ -23,13 +51,11 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000) to try the simulator. The generated project is marked private to prevent accidental publication.
 
-## Create a project from the GitHub source
+## Generate both examples from a local clone
 
-With Node.js 24 and Git installed, clone the repository and run the generator. It creates a private local project and refuses to overwrite existing folders.
+From the root of your cloned repository, run the generator. It creates a private local project and refuses to overwrite existing folders.
 
 ```sh
-git clone https://github.com/segunolayioye/kobokit.git
-cd kobokit
 node bin/create.js my-checkout
 cd my-checkout
 npm install
@@ -57,7 +83,7 @@ Open [localhost:3000](http://localhost:3000). No keys or .env file are needed. O
 4. Try **Pending payment**, then **Check again**. Only the second simulated check succeeds. This retry behaviour is specific to the demo.
 5. Change the unit price in `src/catalog.js` and the ticket artwork in `src/Ticket.vue`. Restart the server and confirm the totals. Update price assertions if you change the sample fixture.
 
-## Connect Paystack test mode
+## Connect the Vue example to Paystack test mode
 
 1. Stop the server. Copy `.env.example` to `.env` in the project root. In PowerShell run `Copy-Item .env.example .env`.
 2. In the new file set `MODE=test` and paste your own **test secret** after `PAYSTACK_SECRET_KEY=`. Keep the key local. Never use a VITE_ variable for secrets. Never share your .env or commit it.
@@ -75,6 +101,8 @@ Use the webhook signing secret in PAYSTACK_WEBHOOK_SECRET for timestamped Paysta
 
 | File | What to look for |
 | --- | --- |
+| src/school/School.tsx | React course checkout, retry and test callback |
+| src/school/payments.ts | Typed payment adapter and receipt checks |
 | src/App.vue | Form, result, retry, callback and request inspector |
 | src/api.js | Same-origin fetch calls and the separate standalone simulator |
 | src/catalog.js | Price in whole kobo and quantity limit |
@@ -85,8 +113,8 @@ Use the webhook signing secret in PAYSTACK_WEBHOOK_SECRET for timestamped Paysta
 | Endpoint | Behaviour |
 | --- | --- |
 | GET /api/config | Returns only mode, unit price and quantity limit |
-| POST /api/checkout | Accepts email, quantity and a demo-only scenario. Creates a random reference. Test mode returns a hosted redirect. |
-| POST /api/verify | Accepts a reference. Returns the saved amount, currency, quantity and verified status. |
+| POST /api/checkout | Accepts email, quantity, optional course ID and a demo-only scenario. Creates a random reference. Test mode returns a hosted redirect. |
+| POST /api/verify | Accepts a reference and optional example (school or festival). Returns the saved amount, currency, quantity and verified status. |
 | POST /api/webhook | Authenticates raw JSON and rechecks known successful charges with Paystack. |
 
 Example request in demo mode
@@ -99,9 +127,10 @@ The browser never sets the price. The test adapter checks the transaction status
 
 ## Test, preview and package
 
+- `npm run typecheck` checks the React TypeScript source. The build also runs this step.
 - `npm test` runs the Node tests without contacting Paystack.
 - `npm run preview:offline` creates `offline/index.html`. Open it in a modern browser. It simulates both sides in memory, has no access to the server, and forgets orders on reload.
-- `npm pack` creates a local npm archive with a project generator. From a different directory run `npx --package=./kobokit-paystack-starter-0.1.0.tgz create-kobokit my-checkout` using the path to your archive. The generator refuses existing directories. No registry publication is required.
+- `npm pack` creates a local npm archive with a project generator. From a different directory run `npx --package=./kobokit-paystack-starter-0.2.0.tgz create-kobokit my-checkout` using the path to your archive. The generator refuses existing directories. No registry publication is required.
 
 ## Boundaries
 

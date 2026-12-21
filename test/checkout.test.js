@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
@@ -215,4 +216,142 @@ test('legacy signature requires explicit opt-in and cannot bypass modern validat
   })
   assert.equal(authentic(raw, headers, settings), true)
   assert.equal(authentic(Buffer.from('{"a":1}'), headers, settings), false)
+})
+
+const student = { email: 'student@example.com', quantity: 1, course: 'fr-a1' }
+
+test('both course fees come from the server even if a different price is submitted', async (t) => {
+  const post = await client(t)
+  for (const [course, amount] of [
+    ['fr-a1', 8000000],
+    ['es-a1', 10000000],
+  ]) {
+    const { body, code } = await post('checkout', {
+      ...student,
+      course,
+      scenario: 'success',
+      amount: 1,
+    })
+    assert.equal(code, 201)
+    assert.equal(body.course, course)
+    assert.equal(body.amount, amount)
+    const paid = await post('verify', {
+      reference: body.reference,
+      example: 'school',
+    })
+    assert.deepEqual(paid.body, { ...body, status: 'success' })
+  }
+})
+
+test('unknown courses and multiple enrolments are rejected', async (t) => {
+  const post = await client(t)
+  for (const invalid of [
+    { course: '' },
+    { course: 'toString' },
+    { course: null },
+    { course: ['fr-a1'] },
+    { quantity: 2 },
+  ]) {
+    assert.equal(
+      (await post('checkout', { ...student, scenario: 'pending', ...invalid }))
+        .code,
+      400,
+    )
+  }
+})
+
+test('a school reference cannot issue a festival receipt or vice versa', async (t) => {
+  const post = await client(t)
+  for (const [order, wrong] of [
+    [student, 'festival'],
+    [customer, 'school'],
+  ]) {
+    const { body } = await post('checkout', { ...order, scenario: 'success' })
+    assert.equal(
+      (await post('verify', { reference: body.reference, example: wrong }))
+        .code,
+      404,
+    )
+  }
+})
+
+test('a mock Paystack checkout returns to the school screen and is verified once', async (t) => {
+  const settings = config(testConfig)
+  let reference
+  let calls = 0
+  const provider = paystack(settings, async (url, opts) => {
+    if (url.endsWith('/initialize')) {
+      const input = JSON.parse(opts.body)
+      reference = input.reference
+      assert.equal(input.amount, '8000000')
+      assert.equal(input.callback_url, 'http://localhost:3000/school')
+      return Response.json({
+        status: true,
+        data: { authorization_url: await initialize(), reference },
+      })
+    }
+    calls++
+    assert.equal(url, 'https://api.paystack.co/transaction/verify/' + reference)
+    return Response.json({
+      status: true,
+      data: { ...verified(reference), amount: 8000000 },
+    })
+  })
+  const db = new DatabaseSync(':memory:')
+  const server = createApp(settings, db, provider).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+    db.close()
+  })
+  const post = async (path, body) => {
+    const result = await fetch(
+      'http://127.0.0.1:' + server.address().port + '/api/' + path,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    )
+    assert.ok(result.ok)
+    return result.json()
+  }
+  const created = await post('checkout', student)
+  assert.equal(created.redirect, await initialize())
+  assert.equal(created.status, 'created')
+  for (let i = 0; i < 2; i++) {
+    const receipt = await post('verify', { reference, example: 'school' })
+    assert.equal(receipt.status, 'success')
+    assert.equal(receipt.course, 'fr-a1')
+    assert.equal(receipt.amount, 8000000)
+    assert.equal(receipt.redirect, undefined)
+  }
+  assert.equal(calls, 1)
+})
+
+test('a ticket amount cannot pay for a course in test mode', async (t) => {
+  const post = await client(t, (ref) => ({ ...verified(ref), amount: 750000 }))
+  const { body } = await post('checkout', student)
+  assert.equal(
+    (await post('verify', { reference: body.reference, example: 'school' }))
+      .code,
+    502,
+  )
+})
+
+test('upgrade from 0.1 preserves old orders and tolerates a second boot', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec(`CREATE TABLE orders (reference TEXT PRIMARY KEY, mode TEXT NOT NULL, amount INTEGER NOT NULL,
+      quantity INTEGER NOT NULL, status TEXT NOT NULL, scenario TEXT, checks INTEGER DEFAULT 0) STRICT;
+      INSERT INTO orders VALUES('old','demo',750000,1,'success','success',1)`)
+    createApp(config({}), db)
+    createApp(config({}), db)
+    const row = db.prepare("SELECT * FROM orders WHERE reference='old'").get()
+    assert.equal(row.course, null)
+    assert.equal(row.status, 'success')
+    assert.equal(row.amount, 750000)
+  } finally {
+    db.close()
+  }
 })

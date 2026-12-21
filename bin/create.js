@@ -40,6 +40,7 @@ for (const file of [
   'README.md',
   'index.html',
   'vite.config.js',
+  'tsconfig.json',
   '.env.example',
   'bin',
   'CONTRIBUTING.md',

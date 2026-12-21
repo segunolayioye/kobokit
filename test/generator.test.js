@@ -44,6 +44,8 @@ test('generator creates a private project and refuses to overwrite it', (t) => {
     '.gitignore',
     '.env.example',
     'src/App.vue',
+    'src/school/School.tsx',
+    'tsconfig.json',
     'server/app.js',
     'bin/notices.js',
   ])

@@ -506,3 +506,48 @@ dialog p {
     font-size: 22px;
   }
 }
+
+.examples {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #e9ecf4;
+  margin-bottom: 22px;
+  max-width: 100%;
+}
+.examples a {
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 10px;
+  padding: 9px 14px;
+  color: #505875;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.examples small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #69728a;
+}
+.examples a[aria-current] {
+  color: #4337d5;
+  background: white;
+  box-shadow: 0 2px 5px #16154e12;
+}
+.examples a:hover {
+  color: #3523c6;
+}
+@media (max-width: 480px) {
+  .examples {
+    display: flex;
+  }
+  .examples a {
+    flex: 1;
+    flex-direction: column;
+    gap: 0;
+    padding: 6px 3px;
+    font-size: 13px;
+  }
+}

@@ -6,17 +6,19 @@ import { randomBytes } from 'node:crypto'
 import { authentic, paystack } from './paystack.js'
 import {
   unitPrice,
+  courseById,
   maxQuantity,
   outcomes,
   validReference,
 } from '../src/catalog.js'
 
-const summary = ({ reference, amount, quantity, status }) => ({
+const summary = ({ reference, amount, quantity, status, course }) => ({
   reference,
   amount,
   currency: 'NGN',
   quantity,
   status,
+  ...(course ? { course } : {}),
 })
 const problem = (res, code, error) => res.status(code).json({ error })
 
@@ -31,8 +33,17 @@ export function createApp(
     reference TEXT PRIMARY KEY, mode TEXT NOT NULL, amount INTEGER NOT NULL,
     quantity INTEGER NOT NULL, status TEXT NOT NULL, scenario TEXT, checks INTEGER DEFAULT 0
   ) STRICT`)
+  // Existing festival orders remain readable after upgrading from 0.1.
+  if (
+    !db
+      .prepare('PRAGMA table_info(orders)')
+      .all()
+      .some((column) => column.name === 'course')
+  ) {
+    db.exec('ALTER TABLE orders ADD COLUMN course TEXT')
+  }
   const insert = db.prepare(
-    "INSERT INTO orders(reference,mode,amount,quantity,status,scenario) VALUES(?,?,?,?,'created',?)",
+    "INSERT INTO orders(reference,mode,amount,quantity,status,scenario,course) VALUES(?,?,?,?,'created',?,?)",
   )
   const read = db.prepare('SELECT * FROM orders WHERE reference=? AND mode=?')
   const get = (ref) => read.get(ref, mode)
@@ -128,7 +139,10 @@ export function createApp(
     express.json({ limit: '4kb' }),
   )
   app.post('/api/checkout', async (req, res) => {
-    const { email, quantity, scenario } = req.body || {}
+    const { email, quantity, scenario, course } = req.body || {}
+    const selected = courseById(course)
+    if (course !== undefined && (!selected || quantity !== 1))
+      return problem(res, 400, 'Choose one available course per checkout.')
     if (
       typeof email !== 'string' ||
       email.length > 254 ||
@@ -143,9 +157,10 @@ export function createApp(
     insert.run(
       reference,
       mode,
-      quantity * unitPrice,
+      selected ? selected.price : quantity * unitPrice,
       quantity,
       scenario ?? null,
+      selected?.id ?? null,
     )
     const order = get(reference)
     const redirect =
@@ -155,10 +170,18 @@ export function createApp(
   app.post('/api/verify', async (req, res) => {
     const ref = req.body?.reference
     const order = validReference(ref) && get(ref)
-    if (!order) return problem(res, 404, 'Unknown payment reference.')
+    if (
+      !order ||
+      (req.body?.example === 'school' && !order.course) ||
+      (req.body?.example === 'festival' && order.course)
+    )
+      return problem(res, 404, 'Unknown payment reference for this checkout.')
     res.json(await check(order))
   })
   app.use('/api', (_req, res) => problem(res, 404, 'Unknown endpoint.'))
+  app.get('/school', (_req, res) =>
+    res.sendFile('index.html', { root: 'dist' }),
+  )
   app.use(express.static('dist', { dotfiles: 'deny' }))
   app.use((err, _req, res, _next) => {
     if (err.status >= 400 && err.status < 500)

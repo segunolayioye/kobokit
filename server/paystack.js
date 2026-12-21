@@ -89,13 +89,13 @@ export function paystack({ key, origin }, request = fetch) {
     return json.data
   }
   return {
-    async initialize({ reference, amount }, email) {
+    async initialize({ reference, amount, course }, email) {
       const data = await call('initialize', {
         reference,
         amount: String(amount),
         currency: 'NGN',
         email,
-        callback_url: origin + '/',
+        callback_url: origin + (course ? '/school' : '/'),
       })
       const link = new URL(data.authorization_url)
       if (

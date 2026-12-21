@@ -135,7 +135,10 @@ async function verify() {
   stage.value = 'verifying'
   tab.value = 'Response'
   try {
-    const result = await api('verify', { reference: order.value.reference })
+    const result = await api('verify', {
+      reference: order.value.reference,
+      example: 'festival',
+    })
     order.value = result
     stage.value = result.status
     quantity.value = result.quantity
@@ -243,6 +246,10 @@ onMounted(async () => {
           demo ? 'Demo mode' : mode ? 'Paystack test mode' : 'Connecting'
         }}</span
       >
+    </div>
+    <div class="examples" role="group" aria-label="Checkout examples">
+      <a href="?" aria-current="page">Festival tickets <small>Vue</small></a>
+      <a href="?example=school">School fees <small>React + TS</small></a>
     </div>
     <div class="panels grid gap-6">
       <section class="card purchase">
@@ -433,7 +440,7 @@ onMounted(async () => {
       </div>
     </div>
     <footer class="between">
-      <span>KoboKit · v0.1.0</span>
+      <span>KoboKit · v0.2.0</span>
       <a
         class="link"
         href="https://github.com/segunolayioye/kobokit"
