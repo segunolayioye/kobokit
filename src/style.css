@@ -507,13 +507,55 @@ dialog p {
   }
 }
 
+.demoTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.marketPicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #505875;
+  font-size: 13px;
+}
+.demoTools .marketPicker select {
+  appearance: auto;
+  margin: 0;
+  padding: 0 10px;
+  width: auto;
+  height: 42px;
+  font-size: 14px;
+  font-weight: 625;
+  color: var(--ink);
+}
+.marketPicker select:disabled {
+  opacity: 1;
+  cursor: default;
+  color: var(--mute);
+}
+@media (max-width: 780px) {
+  .demoTools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .marketPicker {
+    justify-content: space-between;
+  }
+  .demoTools .examples a {
+    flex: 1;
+    justify-content: center;
+  }
+}
 .examples {
   display: inline-flex;
   gap: 4px;
   padding: 4px;
   border-radius: 13px;
   background: #e9ecf4;
-  margin-bottom: 22px;
   max-width: 100%;
 }
 .examples a {

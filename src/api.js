@@ -1,4 +1,4 @@
-import { unitPrice, maxQuantity, courseById } from './catalog.js'
+import { unitPrice, maxQuantity, quote, outcomes } from './catalog.js'
 
 // This adapter is only included in the standalone HTML build.
 let example
@@ -7,22 +7,21 @@ async function simulate(route, body) {
   await new Promise((resolve) => setTimeout(resolve, 480))
   if (route === 'checkout') {
     const reference = 'kk-' + crypto.randomUUID().replaceAll('-', '')
-    const course = courseById(body.course)
-    if (body.course !== undefined && (!course || body.quantity !== 1))
-      throw Error('Invalid course.')
+    const price = quote('demo', body)
+    if (!price || !outcomes.includes(body.scenario))
+      throw Error('Invalid demo order.')
     example = {
-      ...(course ? { course: course.id } : {}),
+      ...price,
       reference,
-      amount: course ? course.price : unitPrice * body.quantity,
-      currency: 'NGN',
-      quantity: body.quantity,
       status: 'created',
       scenario: body.scenario,
     }
   } else {
-    if (body.reference !== example?.reference)
+    if (!example || body.reference !== example.reference)
       throw Error('Unknown demo payment.')
-    example.status = example.status === 'pending' ? 'success' : example.scenario
+    if (example.status !== 'success')
+      example.status =
+        example.status === 'pending' ? 'success' : example.scenario
   }
   const { scenario, ...data } = example
   return data

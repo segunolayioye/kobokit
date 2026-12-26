@@ -1,6 +1,6 @@
 # KoboKit
 
-Build a naira checkout in Vue 3 or React and TypeScript. Both examples use one Node.js server with Express, SQLite and Paystack verification in test mode.
+Try checkout in Nigeria, Ghana, Kenya and South Africa with Vue 3 or React and TypeScript. Explore how the UI handles a failed or pending payment, then inspect the request and receipt. Both examples share a Node.js server with Express and SQLite when you run them locally.
 
 ## Try it in your browser
 
@@ -11,13 +11,28 @@ Build a naira checkout in Vue 3 or React and TypeScript. Both examples use one N
 
 Both public demos run entirely in the browser. Use the sample email provided. The simulator needs no installation or API key and makes no real payment.
 
+## Choose a demo market
+
+Pick **Demo market** before checkout. Each market uses fictional local prices. There is no currency conversion. The selected market stays with you when switching examples. For a fresh order in another currency, choose **New checkout** or **Reset** first.
+
+| Market | Festival pass · Vue | French course · React | Receipt unit |
+| --- | --- | --- | --- |
+| Nigeria · NGN | [₦7,500](https://segunolayioye.github.io/kobokit/?market=NG) | [₦80,000](https://segunolayioye.github.io/kobokit/?example=school&market=NG) | kobo |
+| Ghana · GHS | [GH₵85](https://segunolayioye.github.io/kobokit/?market=GH) | [GH₵850](https://segunolayioye.github.io/kobokit/?example=school&market=GH) | pesewas |
+| Kenya · KES | [KSh 950](https://segunolayioye.github.io/kobokit/?market=KE) | [KSh 9,000](https://segunolayioye.github.io/kobokit/?example=school&market=KE) | cents |
+| South Africa · ZAR | [R125](https://segunolayioye.github.io/kobokit/?market=ZA) | [R1,250](https://segunolayioye.github.io/kobokit/?example=school&market=ZA) | cents |
+
+**Try Ghana.** Choose two tickets and simulate a pending payment. The total is GH₵170. The JSON response shows `"amount": 17000` and `"currency": "GHS"`. Select **Check again** and compare the references. The same order should succeed without changing the amount.
+
+**Paystack test mode remains NGN only.** The additional currencies work in the browser and local simulators. Test mode ignores the market in the URL and rejects a market field in a checkout request. No live payments are supported.
+
 ## Choose a setup
 
 - **Explore both frameworks locally** with the [GitHub version](#try-the-react-and-typescript-example). Open `/` for Vue or `/school` for React.
 - **Start a Vue project** with the [npm generator](#create-a-vue-project-with-npm).
 - **Trace a payment** from the [UI to the verification server](#follow-a-payment-through-the-code).
 
-**Version guide** — The GitHub source and public demo include the 0.2.0 school example. The published npm starter at 0.1.0 includes festival tickets only. Paystack test mode is implemented and covered by mock responses. A hosted sandbox transaction is still pending verification.
+**Version guide** — The GitHub source and public demo include all four markets in 0.3.0. The published npm starter at 0.1.0 includes festival tickets only. Paystack test mode is implemented and covered by mock responses. A hosted sandbox transaction is still pending verification.
 
 **Independent MIT-licensed starter. Demo and Paystack test mode only.** No live charges, merchant accounts, ticket issuance or affiliation with Paystack.
 
@@ -43,7 +58,7 @@ Open [the local school example](http://localhost:3000/school). Pick French (₦8
 5. On return to `/school`, check for a verified success with course `fr-a1`, amount `8000000` and currency `NGN`. Compare the reference and amount with your Paystack test dashboard. Refresh the callback to confirm that the reference stays the same.
 6. Record the result privately. If reporting a bug, include the course, status and step that failed. Remove emails, references, account details, keys and payment data.
 
-The server checks the returned reference, test domain, amount, currency and transaction status. A redirect by itself never marks the order successful. Existing 0.1 databases gain a nullable course column when the server starts. Keep a backup of your local test database before upgrading.
+The server checks the returned reference, test domain, amount, currency and transaction status. A redirect by itself never marks the order successful. On startup, older databases gain any missing course and currency columns. Existing orders retain their values in NGN. Keep a backup of your local test database before upgrading.
 
 ## Create a Vue project with npm
 
@@ -84,7 +99,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). No keys or .env file are needed. On Windows, if PowerShell blocks npm.ps1, use the Command Prompt terminal profile in VS Code or type `npm.cmd` in place of `npm`. Use Ctrl+C to stop the server. The dev command rebuilds once on startup. Restart it after source changes. For reproducible installs from the source ZIP or Git repository, use `npm ci` instead of `npm install`.
 
-## Your first five minutes
+## Your first five minutes in the Nigeria demo
 
 1. Increase the quantity to two. The browser requests two tickets. The server calculates ₦15,000 and records 1500000 kobo.
 2. Choose **Successful payment**, then **Simulate payment**. Inspect **Response** for the amount, reference and status. No card is required.
@@ -114,32 +129,32 @@ Use the webhook signing secret in PAYSTACK_WEBHOOK_SECRET for timestamped Paysta
 | src/school/payments.ts | Typed payment adapter and receipt checks |
 | src/App.vue | Form, result, retry, callback and request inspector |
 | src/api.js | Same-origin fetch calls and the separate standalone simulator |
-| src/catalog.js | Price in whole kobo and quantity limit |
+| src/catalog.js | Market prices in integer subunits and quantity limits |
 | server/app.js | Persist orders, match payment fields, update once |
 | server/paystack.js | Key validation, hosted redirect and webhook signatures |
 | test/checkout.test.js | Network-independent tests with fake provider responses |
 
 | Endpoint | Behaviour |
 | --- | --- |
-| GET /api/config | Returns only mode, unit price and quantity limit |
-| POST /api/checkout | Accepts email, quantity, optional course ID and a demo-only scenario. Creates a random reference. Test mode returns a hosted redirect. |
+| GET /api/config | Returns mode, default NGN unit price and quantity limit |
+| POST /api/checkout | Accepts email, quantity, optional course ID and, in demo mode, a scenario and optional market code. Creates a random reference. Test mode returns a hosted redirect. |
 | POST /api/verify | Accepts a reference and optional example (school or festival). Returns the saved amount, currency, quantity and verified status. |
 | POST /api/webhook | Authenticates raw JSON and rechecks known successful charges with Paystack. |
 
-Example request in demo mode
+Example request in demo mode for Ghana
 
 ```json
-{"email":"ada@example.com","quantity":2,"scenario":"pending"}
+{"email":"ada@example.com","quantity":2,"scenario":"pending","market":"GH"}
 ```
 
-The browser never sets the price. The test adapter checks the transaction status inside data along with the exact reference, test domain, currency and amount. A conditional SQLite update prevents later callbacks from undoing an accepted success. The order table omits email. In test mode the email goes to Paystack. Treat transaction links and any logs as private.
+The server chooses the price and currency from its own catalogue. Omit the market to default to Nigeria. The test adapter checks the transaction status inside data along with the exact reference, test domain, currency and amount. A conditional SQLite update prevents later callbacks from undoing an accepted success. The order table omits email. In test mode the email goes to Paystack. Treat transaction links and any logs as private.
 
 ## Test, preview and package
 
 - `npm run typecheck` checks the React TypeScript source. The build also runs this step.
 - `npm test` runs the Node tests without contacting Paystack.
 - `npm run preview:offline` creates `offline/index.html`. Open it in a modern browser. It simulates both sides in memory, has no access to the server, and forgets orders on reload.
-- `npm pack` creates a local npm archive with a project generator. From a different directory run `npx --package=./kobokit-paystack-starter-0.2.0.tgz create-kobokit my-checkout` using the path to your archive. The generator refuses existing directories. No registry publication is required.
+- `npm pack` creates a local npm archive with a project generator. From a different directory run `npx --package=./kobokit-paystack-starter-0.3.0.tgz create-kobokit my-checkout` using the path to your archive. The generator refuses existing directories. No registry publication is required.
 
 ## Boundaries
 

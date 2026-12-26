@@ -1,6 +1,6 @@
 {
   "name": "kobokit-paystack-starter",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Create a Paystack checkout in Vue or React and TypeScript, with a simulator and a shared Node.js verification server.",
   "license": "MIT",
   "type": "module",

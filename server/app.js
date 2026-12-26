@@ -6,16 +6,23 @@ import { randomBytes } from 'node:crypto'
 import { authentic, paystack } from './paystack.js'
 import {
   unitPrice,
-  courseById,
+  quote,
   maxQuantity,
   outcomes,
   validReference,
 } from '../src/catalog.js'
 
-const summary = ({ reference, amount, quantity, status, course }) => ({
+const summary = ({
   reference,
   amount,
-  currency: 'NGN',
+  currency,
+  quantity,
+  status,
+  course,
+}) => ({
+  reference,
+  amount,
+  currency,
   quantity,
   status,
   ...(course ? { course } : {}),
@@ -31,19 +38,22 @@ export function createApp(
   const { mode, origin } = settings
   db.exec(`CREATE TABLE IF NOT EXISTS orders (
     reference TEXT PRIMARY KEY, mode TEXT NOT NULL, amount INTEGER NOT NULL,
-    quantity INTEGER NOT NULL, status TEXT NOT NULL, scenario TEXT, checks INTEGER DEFAULT 0
+    quantity INTEGER NOT NULL, status TEXT NOT NULL, scenario TEXT, checks INTEGER DEFAULT 0,
+    course TEXT, currency TEXT NOT NULL DEFAULT 'NGN'
   ) STRICT`)
-  // Existing festival orders remain readable after upgrading from 0.1.
-  if (
-    !db
-      .prepare('PRAGMA table_info(orders)')
-      .all()
-      .some((column) => column.name === 'course')
-  ) {
+  // All orders created before market selection were denominated in naira.
+  const columns = db
+    .prepare('PRAGMA table_info(orders)')
+    .all()
+    .map((col) => col.name)
+  if (!columns.includes('course'))
     db.exec('ALTER TABLE orders ADD COLUMN course TEXT')
-  }
+  if (!columns.includes('currency'))
+    db.exec(
+      "ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'NGN'",
+    )
   const insert = db.prepare(
-    "INSERT INTO orders(reference,mode,amount,quantity,status,scenario,course) VALUES(?,?,?,?,'created',?,?)",
+    "INSERT INTO orders(reference,mode,amount,quantity,status,scenario,course,currency) VALUES(?,?,?,?,'created',?,?,?)",
   )
   const read = db.prepare('SELECT * FROM orders WHERE reference=? AND mode=?')
   const get = (ref) => read.get(ref, mode)
@@ -64,6 +74,7 @@ export function createApp(
       if (
         data.reference !== order.reference ||
         data.currency !== 'NGN' ||
+        data.currency !== order.currency ||
         data.amount !== order.amount ||
         data.domain !== 'test'
       )
@@ -139,28 +150,31 @@ export function createApp(
     express.json({ limit: '4kb' }),
   )
   app.post('/api/checkout', async (req, res) => {
-    const { email, quantity, scenario, course } = req.body || {}
-    const selected = courseById(course)
-    if (course !== undefined && (!selected || quantity !== 1))
-      return problem(res, 400, 'Choose one available course per checkout.')
+    const { email, scenario } = req.body || {}
+    const price = quote(mode, req.body || {})
+    if (!price)
+      return problem(
+        res,
+        400,
+        'Invalid market, course or quantity for this checkout.',
+      )
     if (
       typeof email !== 'string' ||
       email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     )
       return problem(res, 400, 'Enter a valid email address.')
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity)
-      return problem(res, 400, 'Invalid quantity.')
     if (mode === 'demo' ? !outcomes.includes(scenario) : scenario !== undefined)
       return problem(res, 400, 'Invalid scenario for this mode.')
     const reference = 'kk-' + randomBytes(16).toString('hex')
     insert.run(
       reference,
       mode,
-      selected ? selected.price : quantity * unitPrice,
-      quantity,
+      price.amount,
+      price.quantity,
       scenario ?? null,
-      selected?.id ?? null,
+      price.course ?? null,
+      price.currency,
     )
     const order = get(reference)
     const redirect =

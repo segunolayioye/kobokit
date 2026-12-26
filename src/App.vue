@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, shallowRef, computed, onMounted } from 'vue'
 import {
   BookOpen,
   ArrowUpRight,
@@ -22,7 +22,14 @@ import {
 } from '@lucide/vue'
 import Ticket from './Ticket.vue'
 import { api } from './api.js'
-import { unitPrice, maxQuantity, validReference } from './catalog.js'
+import {
+  markets,
+  nigeria,
+  formatMoney,
+  maxQuantity,
+  validReference,
+} from './catalog.js'
+import { exampleLink, initialMarket, selectMarket } from './navigation.js'
 
 const config = ref(null),
   email = ref('ada@example.com'),
@@ -39,17 +46,27 @@ const tab = ref('Request'),
 const busy = computed(() =>
   ['initializing', 'verifying', 'redirecting'].includes(stage.value),
 )
-const price = computed(
-  () =>
-    order.value?.amount ??
-    (config.value?.unitPrice || unitPrice) * quantity.value,
+const market = shallowRef(nigeria)
+const unitPrice = computed(() =>
+  demo.value
+    ? market.value.unitPrice
+    : (config.value?.unitPrice ?? nigeria.unitPrice),
 )
-const money = (kobo) =>
-  '₦' + (kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 })
+const price = computed(
+  () => order.value?.amount ?? unitPrice.value * quantity.value,
+)
+const money = (amount) => formatMoney(amount, market.value)
+function changeMarket(event) {
+  market.value = selectMarket(event.target.value, 'festival')
+  error.value = ''
+  tab.value = 'Request'
+}
 const request = computed(() => ({
   email: email.value.trim(),
   quantity: quantity.value,
-  ...(demo.value ? { scenario: scenario.value } : {}),
+  ...(demo.value
+    ? { scenario: scenario.value, market: market.value.code }
+    : {}),
 }))
 const response = computed(() => {
   if (error.value) return { error: error.value }
@@ -67,7 +84,7 @@ const payload = computed(() =>
 )
 const code = computed(() => JSON.stringify(payload.value, null, 2))
 const states = {
-  initializing: ['Creating order', 'Calculating the total in kobo.'],
+  initializing: ['Creating order', 'Calculating the order total.'],
   verifying: ['Checking payment', 'Waiting for the verification result.'],
   redirecting: ['Opening Paystack', 'Continue in the test checkout.'],
   success: ['Payment successful', 'The order is marked as paid.'],
@@ -127,7 +144,8 @@ function reset() {
   quantity.value = 1
   scenario.value = 'success'
   copied.value = false
-  if (location.search) history.replaceState(null, '', location.pathname)
+  if (!demo.value && location.search)
+    history.replaceState(null, '', location.pathname)
 }
 async function verify() {
   if (!order.value) return
@@ -139,6 +157,13 @@ async function verify() {
       reference: order.value.reference,
       example: 'festival',
     })
+    if (
+      result.currency !== market.value.currency ||
+      result.reference !== order.value.reference ||
+      (demo.value &&
+        (result.amount !== price.value || result.quantity !== quantity.value))
+    )
+      throw Error('Unexpected ticket payment. Check the reference and amount.')
     order.value = result
     stage.value = result.status
     quantity.value = result.quantity
@@ -152,7 +177,15 @@ async function checkout() {
   stage.value = 'initializing'
   error.value = ''
   try {
-    order.value = await api('checkout', request.value)
+    const created = await api('checkout', request.value)
+    if (
+      created.currency !== market.value.currency ||
+      created.amount !== price.value ||
+      created.quantity !== quantity.value ||
+      !validReference(created.reference)
+    )
+      throw Error('Unexpected ticket order. Check the currency and amount.')
+    order.value = created
     if (!demo.value) {
       stage.value = 'redirecting'
       location.assign(order.value.redirect)
@@ -185,7 +218,10 @@ onMounted(async () => {
   })
   try {
     config.value = await api('config')
-    if (demo.value) return
+    if (demo.value) {
+      market.value = initialMarket(mode.value)
+      return
+    }
     email.value = ''
     const params = new URLSearchParams(location.search)
     const reference = params.get('reference') || params.get('trxref')
@@ -247,9 +283,27 @@ onMounted(async () => {
         }}</span
       >
     </div>
-    <div class="examples" role="group" aria-label="Checkout examples">
-      <a href="?" aria-current="page">Festival tickets <small>Vue</small></a>
-      <a href="?example=school">School fees <small>React + TS</small></a>
+    <div class="demoTools">
+      <div class="examples" role="group" aria-label="Checkout examples">
+        <a :href="exampleLink('festival', market)" aria-current="page"
+          >Festival tickets <small>Vue</small></a
+        >
+        <a :href="exampleLink('school', market)"
+          >School fees <small>React + TS</small></a
+        >
+      </div>
+      <label v-if="demo" class="marketPicker">
+        Demo market
+        <select
+          :value="market.code"
+          :disabled="busy || !!order"
+          @change="changeMarket"
+        >
+          <option v-for="item in markets" :key="item.code" :value="item.code">
+            {{ item.country }} · {{ item.currency }}
+          </option>
+        </select>
+      </label>
     </div>
     <div class="panels grid gap-6">
       <section class="card purchase">
@@ -259,7 +313,7 @@ onMounted(async () => {
             <RotateCcw />Reset
           </button>
         </div>
-        <Ticket />
+        <Ticket :city="market.city" :code="market.code" />
         <form
           v-if="stage === 'idle' || stage === 'initializing'"
           @submit.prevent="checkout"
@@ -268,7 +322,7 @@ onMounted(async () => {
             <div class="between item">
               <div>
                 <b>Festival pass</b>
-                <p>{{ money(config?.unitPrice || unitPrice) }} per ticket</p>
+                <p>{{ money(unitPrice) }} per ticket</p>
               </div>
               <div class="counter flex items-center">
                 <button
@@ -440,7 +494,7 @@ onMounted(async () => {
       </div>
     </div>
     <footer class="between">
-      <span>KoboKit · v0.2.0</span>
+      <span>KoboKit · v0.3.0</span>
       <a
         class="link"
         href="https://github.com/segunolayioye/kobokit"
@@ -463,9 +517,14 @@ onMounted(async () => {
     </p>
     <h3>2. Inspect the numbers</h3>
     <p>
-      The request sends a quantity. The server calculates the price in kobo, so
-      ₦7,500 becomes 750000. The response displays the final verification
-      result.
+      One ticket at {{ money(unitPrice) }} is
+      {{ unitPrice.toLocaleString('en') }} {{ market.subunit }}. The response
+      shows the amount in these units and the currency code
+      {{ market.currency }}.
+      <template v-if="demo"
+        >Each market has its own sample prices. No exchange rates are
+        applied.</template
+      >
     </p>
     <h3>3. Connect a test account</h3>
     <p>

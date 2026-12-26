@@ -1,5 +1,5 @@
 import { api } from '../api.js'
-import { courseById, validReference } from '../catalog.js'
+import { courseById, nigeria, validReference } from '../catalog.js'
 
 export type Mode = 'demo' | 'test'
 export type Scenario = 'success' | 'failed' | 'pending'
@@ -9,13 +9,17 @@ export type Receipt = {
   course: string
   quantity: 1
   amount: number
-  currency: 'NGN'
+  currency: string
   redirect?: string
 }
 
-export function parseReceipt(input: unknown, ref?: string): Receipt {
+export function parseReceipt(
+  input: unknown,
+  market: typeof nigeria,
+  ref?: string,
+): Receipt {
   const data = input as Partial<Receipt> | null
-  const course = courseById(data?.course)
+  const course = courseById(data?.course, market)
   if (
     !data ||
     !course ||
@@ -23,7 +27,7 @@ export function parseReceipt(input: unknown, ref?: string): Receipt {
     (ref && data.reference !== ref) ||
     data.quantity !== 1 ||
     data.amount !== course.price ||
-    data.currency !== 'NGN' ||
+    data.currency !== market.currency ||
     !['created', 'success', 'failed', 'pending'].includes(data.status ?? '')
   ) {
     throw Error(
@@ -44,14 +48,18 @@ export async function initialize(
   email: string,
   course: string,
   scenario: Scenario,
+  market: typeof nigeria,
 ) {
+  if (mode === 'test' && market.code !== nigeria.code)
+    throw Error('Test checkout requires NGN.')
   const result = parseReceipt(
     await api('checkout', {
       course,
       quantity: 1,
       email: email.trim(),
-      ...(mode === 'demo' ? { scenario } : {}),
+      ...(mode === 'demo' ? { scenario, market: market.code } : {}),
     }),
+    market,
   )
   if (result.course !== course || result.status !== 'created')
     throw Error('Could not create this order.')
@@ -68,10 +76,11 @@ export async function initialize(
   return result
 }
 
-export async function verify(reference: string) {
+export async function verify(reference: string, market: typeof nigeria) {
   if (!validReference(reference)) throw Error('Invalid checkout reference.')
   const result = parseReceipt(
     await api('verify', { reference, example: 'school' }),
+    market,
     reference,
   )
   if (result.status === 'created')

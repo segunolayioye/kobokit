@@ -1,5 +1,9 @@
+<script setup>
+defineProps({ city: String, code: String })
+</script>
+
 <template>
-  <div class="ticket" aria-label="Form Fest, Lagos, general admission">
+  <div class="ticket" :aria-label="`Form Fest, ${city}, general admission`">
     <svg viewBox="0 0 440 138" aria-hidden="true">
       <defs>
         <linearGradient id="paper" x2="1" y2=".4">
@@ -43,7 +47,7 @@
           font-weight="700"
           letter-spacing="2"
         >
-          LAGOS / NG
+          {{ city.toUpperCase() }} / {{ code }}
         </text>
         <text
           x="20"

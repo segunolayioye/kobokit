@@ -349,9 +349,65 @@ test('upgrade from 0.1 preserves old orders and tolerates a second boot', () => 
     createApp(config({}), db)
     const row = db.prepare("SELECT * FROM orders WHERE reference='old'").get()
     assert.equal(row.course, null)
+    assert.equal(row.currency, 'NGN')
     assert.equal(row.status, 'success')
     assert.equal(row.amount, 750000)
   } finally {
     db.close()
+  }
+})
+
+for (const [market, currency, twoTickets, french, spanish] of [
+  ['NG', 'NGN', 1500000, 8000000, 10000000],
+  ['GH', 'GHS', 17000, 85000, 105000],
+  ['KE', 'KES', 190000, 900000, 1150000],
+  ['ZA', 'ZAR', 25000, 125000, 155000],
+]) {
+  test(`${market} demo locks ticket and course prices through pending, retry and replay`, async (t) => {
+    const post = await client(t)
+    for (const [order, amount] of [
+      [customer, twoTickets],
+      [student, french],
+      [{ ...student, course: 'es-a1' }, spanish],
+    ]) {
+      const { body, code } = await post('checkout', {
+        ...order,
+        market,
+        scenario: 'pending',
+        amount: 1,
+        currency: 'USD',
+      })
+      assert.equal(code, 201)
+      assert.equal(body.currency, currency)
+      assert.equal(body.amount, amount)
+      assert.equal(body.course, order.course)
+      const params = {
+        reference: body.reference,
+        market: 'GH',
+        amount: 2,
+        currency: 'USD',
+      }
+      for (const status of ['pending', 'success', 'success']) {
+        const reply = await post('verify', params)
+        assert.equal(reply.code, 200)
+        assert.deepEqual(reply.body, { ...body, status })
+      }
+    }
+  })
+}
+
+test('invalid demo markets and market overrides in Paystack test mode are rejected', async (t) => {
+  const demo = await client(t)
+  for (const market of ['GB', '', null, ['GH'], {}, 'toString']) {
+    const result = await demo('checkout', {
+      ...customer,
+      scenario: 'success',
+      market,
+    })
+    assert.equal(result.code, 400)
+  }
+  const sandbox = await client(t, verified)
+  for (const market of ['NG', 'GH', 'KE', 'ZA']) {
+    assert.equal((await sandbox('checkout', { ...student, market })).code, 400)
   }
 })

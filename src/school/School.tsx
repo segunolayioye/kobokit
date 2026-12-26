@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { courseById, courses, validReference } from '../catalog.js'
+import {
+  courseById,
+  markets,
+  nigeria,
+  validReference,
+  formatMoney,
+} from '../catalog.js'
+import { exampleLink, initialMarket, selectMarket } from '../navigation.js'
 import {
   getMode,
   initialize,
@@ -11,12 +18,9 @@ import {
 } from './payments'
 import './school.css'
 
-const money = (kobo: number) => '₦' + (kobo / 100).toLocaleString('en-NG')
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Could not reach checkout.'
 const language = (id: string) => (id === 'fr-a1' ? 'French' : 'Spanish')
-const school = '?example=school'
-const festival = location.protocol === 'file:' ? '?example=festival' : './'
 
 function CourseArt({ french }: { french: boolean }) {
   return (
@@ -82,6 +86,11 @@ function CourseArt({ french }: { french: boolean }) {
 
 function School() {
   const [mode, setMode] = useState<Mode>()
+  const [market, setMarket] = useState(nigeria)
+  const { courses } = market
+  const money = (amount: number) => formatMoney(amount, market)
+  const school = exampleLink('school', market)
+  const festival = exampleLink('festival', market)
   const [course, setCourse] = useState(courses[0].id)
   const [email, setEmail] = useState('')
   const [scenario, setScenario] = useState<Scenario>('success')
@@ -91,7 +100,7 @@ function School() {
   const [reference, setReference] = useState('')
   const [copied, setCopied] = useState(false)
   const checking = useRef(false)
-  const selected = courseById(course)!
+  const selected = courseById(course, market)!
   const demo = mode === 'demo'
   const ready = receipt && receipt.status !== 'created'
   const pending = receipt?.status === 'pending'
@@ -104,7 +113,7 @@ function School() {
     setError('')
     setReference(ref)
     try {
-      const result = await verify(ref)
+      const result = await verify(ref, market)
       setReceipt(result)
       setCourse(result.course)
     } catch (err) {
@@ -122,7 +131,10 @@ function School() {
     getMode()
       .then(async (next) => {
         setMode(next)
-        if (next === 'demo') setEmail('ada@example.com')
+        if (next === 'demo') {
+          setMarket(initialMarket(next))
+          setEmail('ada@example.com')
+        }
         if (next === 'test' && ref) {
           if (!validReference(ref)) throw Error('Invalid return reference.')
           await check(ref)
@@ -149,7 +161,7 @@ function School() {
     setBusy('Creating order…')
     setError('')
     try {
-      const created = await initialize(mode, email, course, scenario)
+      const created = await initialize(mode, email, course, scenario, market)
       setReceipt(created)
       setReference(created.reference)
       if (mode === 'test' && created.redirect) {
@@ -194,13 +206,34 @@ function School() {
                 : 'Connecting'}
           </span>
         </div>
-        <div className="examples" role="group" aria-label="Checkout examples">
-          <a href={festival}>
-            Festival tickets <small>Vue</small>
-          </a>
-          <a href={school} aria-current="page">
-            School fees <small>React + TS</small>
-          </a>
+        <div className="demoTools">
+          <div className="examples" role="group" aria-label="Checkout examples">
+            <a href={festival}>
+              Festival tickets <small>Vue</small>
+            </a>
+            <a href={school} aria-current="page">
+              School fees <small>React + TS</small>
+            </a>
+          </div>
+          {demo && (
+            <label className="marketPicker">
+              Demo market
+              <select
+                value={market.code}
+                disabled={!!busy || !!reference}
+                onChange={(event) => {
+                  setMarket(selectMarket(event.target.value, 'school'))
+                  setError('')
+                }}
+              >
+                {markets.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.country} · {item.currency}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div className="panels grid gap-6">
           <section className="card">
@@ -338,7 +371,7 @@ function School() {
                       ? 'This example simulates server pricing.'
                       : 'The server selects the fee using the course ID.'}{' '}
                     {money(selected.price)} equals{' '}
-                    {selected.price.toLocaleString('en-NG')} kobo.
+                    {selected.price.toLocaleString('en')} {market.subunit}.
                   </p>
                 </>
               )}
@@ -362,7 +395,7 @@ function School() {
                             course,
                             quantity: 1,
                             email: email.trim(),
-                            ...(demo ? { scenario } : {}),
+                            ...(demo ? { scenario, market: market.code } : {}),
                           },
                     null,
                     2,
@@ -392,7 +425,7 @@ function School() {
           </aside>
         </div>
         <footer className="between">
-          <span>KoboKit · v0.2.0</span>
+          <span>KoboKit · v0.3.0</span>
           <a
             href="https://paystack.com/docs/payments/test-payments/"
             target="_blank"
